@@ -1,5 +1,6 @@
 from __future__ import annotations
 import asyncio
+import os
 from typing import List, Optional
 from dataclasses import dataclass
 
@@ -11,6 +12,12 @@ from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 
 load_dotenv()
+
+MODEL = (
+    "openrouter:nvidia/nemotron-3.5-super-vl:free"
+    if os.getenv("OPENROUTER_API_KEY")
+    else "openai:gpt-5-mini-2025-08-07"
+)
 
 # --- Data Models ---
 
@@ -94,7 +101,7 @@ class ClassificationResult(BaseModel):
     context: str = Field(description="Industry or topic context")
 
 classify_agent = Agent(
-    'openai:gpt-5-mini-2025-08-07',
+    MODEL,
     system_prompt='You are a classifier. Determine if the user input is a specific stock ticker (like NVDA, AAPL, TSLA) or a general research query. '
                   'If it is a ticker, return the company name and industry context. '
                   'If it is a general query, clarify the main topic.',
@@ -103,7 +110,7 @@ classify_agent = Agent(
 
 # 2. Planning Agent
 plan_agent = Agent(
-    'openai:gpt-5-mini-2025-08-07',
+    MODEL,
     system_prompt='You are a research planner. Given a topic and initial search context, generate 3-4 distinct research angles (keywords) to investigate. '
                   'Ensure they are non-overlapping and cover key aspects (SWOT, Financials, Competitors, etc. for stocks; Key trends, History, Pros/Cons for general topics).',
     output_type=List[ResearchAngle]
@@ -112,7 +119,7 @@ plan_agent = Agent(
 # 3. Research Agent (Worker)
 # This agent will take a specific angle, perform searches (using tools), and summarize findings.
 research_worker_agent = Agent(
-    'openai:gpt-5-mini-2025-08-07',
+    MODEL,
     deps_type=ResearchDeps,
     system_prompt='You are a senior researcher. Your goal is to investigate a specific research angle deeply. '
                   '1. Use the `search_tool` to find relevant information. '
@@ -135,7 +142,7 @@ async def fetch_page(ctx: RunContext[ResearchDeps], url: str) -> str:
 
 # 4. Writer Agent
 writer_agent = Agent(
-    'openai:gpt-5-mini-2025-08-07',
+    MODEL,
     system_prompt='You are a professional report writer. Compile the provided research sections into a comprehensive, well-structured Markdown report. '
                   'Includes an Executive Summary, the main Sections, Risks, and What to Watch. '
                   'Ensure citations are preserved.',
